@@ -11,7 +11,7 @@ class SceneManager:
         pygame.display.set_caption("Gestophone.exe")
         self.clock = pygame.time.Clock()
         self.current_scene = "main"
-        self.scenes = {"main": App(self)}
+        self.scenes = {"main": App(self), "csk": Csk(self)}
         self.run()
         
     def run(self):
@@ -29,5 +29,5 @@ class SceneManager:
         self.current_scene = scene
 
     def change_mode(self, instrument):
-        return not(instrument.mode)
+        instrument.mode = not(instrument.mode)
         
