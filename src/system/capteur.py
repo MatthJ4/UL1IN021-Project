@@ -1,13 +1,15 @@
 import RPi.GPIO as GPIO
 from grove.grove_ultrasonic_ranger import GroveUltrasonicRanger
+from grove.grove_button import GroveButton
 import time
 
 SPEAKER = 12
-FREQ_MIN = 261.63 #Hz (DO4)
+FREQ_MIN = 261.625565 #Hz (C4 in universal writing)
 DIST_MAX = 48 #cm
 LARG_NOTE = 2
-DELAY = 0.01 #sec
+DELAY = 0.01 #seconds
 NB_NOTES = 24
+B_DELAY = 2 #seconds
 
 class Instrument:
     """Capteur de distance + haut parleurs"""
@@ -15,19 +17,25 @@ class Instrument:
     def __init__(self):
         GPIO.setmode(GPIO.BCM)
         GPIO.setup(SPEAKER, GPIO.OUT)
-        self.ultrasonic = GroveUltrasonicRanger(5)
+        self.ultrasonic = GroveUltrasonicRanger(5, GPIO.IN)
+        self.odown = GroveButton(24, GPIO.IN)
+        self.oup = GroveButton(26, GPIO.IN)
         self.pwm = GPIO.PWM(SPEAKER, 500)
         self.pwm.start(0)
-        self.distance = DIST_MAX #pour l'init seulement
+        self.distance = DIST_MAX #only for init
         self.note_pot = None
         self.note = None
         self.depuis = 0.0
         self.mode = False
+        self.octave_change_time = 0.0
 
     def update(self):
-        """Update de l'instrument toutes les frames"""
+        """Update for the instrument"""
         dist_brut = self.ultrasonic.get_distance()
         self.distance = 0.8 * self.distance + 0.2 * dist_brut #lissage
+        if time.monotonic() - self.octave_change_time >= B_DELAY:
+            self.oup.on_press = self.up_octave()
+            self.odown.on_press = self.down_octave()
         if self.distance > DIST_MAX:
                 self.note_pot = None
                 self.pwm.ChangeDutyCycle(0)
@@ -56,6 +64,17 @@ class Instrument:
     def close(self):
         self.pwm.stop()
         GPIO.cleanup()
+
+    def up_octave(self):
+        if FREQ_MIN != 523.25113:
+            FREQ_MIN *= 2
+            self.octave_change_time = time.monotonic()
+
+    def down_octave(self):
+        if FREQ_MIN != 16.3515978625:
+            FREQ_MIN = FREQ_MIN/2
+            self.octave_change_time = time.monotonic()
+
 
 
 
