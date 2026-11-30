@@ -6,7 +6,7 @@ SPEAKER = 12
 FREQ_MIN = 261.63 #Hz (DO4)
 DIST_MAX = 48 #cm
 LARG_NOTE = 2
-DELAY = 0.08 #sec
+DELAY = 0.01 #sec
 NB_NOTES = 24
 
 class Instrument:
@@ -28,13 +28,13 @@ class Instrument:
         """Update de l'instrument toutes les frames"""
         dist_brut = self.ultrasonic.get_distance()
         self.distance = 0.8 * self.distance + 0.2 * dist_brut #lissage
-        if self.mode:
-            temps = time.monotonic()
-            if self.distance > DIST_MAX:
+        if self.distance > DIST_MAX:
                 self.note_pot = None
                 self.pwm.ChangeDutyCycle(0)
                 self.note = None
                 return
+        if self.mode:
+            temps = time.monotonic()
             
             note = min(int(self.distance // LARG_NOTE), NB_NOTES - 1)
             if self.distance <= DIST_MAX and self.note is None:
@@ -49,13 +49,9 @@ class Instrument:
                 self.note = note
                 self.pwm.ChangeFrequency(FREQ_MIN * 2 ** (note / 12))
         else:
-            if self.distance > DIST_MAX:
-                self.pwm.ChangeDutyCycle(0)
-                return
-            else:
-                ratio = DIST_MAX / self.distance
-                self.pwm.ChangeDutyCycle(50)
-                self.pwm.ChangeFrequency(FREQ_MIN * ratio)
+            ratio = DIST_MAX / self.distance
+            self.pwm.ChangeDutyCycle(50)
+            self.pwm.ChangeFrequency(FREQ_MIN * ratio)
 
     def close(self):
         self.pwm.stop()
