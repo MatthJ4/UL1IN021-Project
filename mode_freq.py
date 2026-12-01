@@ -9,47 +9,54 @@ import wave
 
 ### Constante/définition de variable
 GPIO.setmode(GPIO.BCM)
-ultrasonic_freq = GroveUltrasonicRanger(5)
-ultrasonic_vol = GroveUltrasonicRanger(16)
+ultrasonic_freq = GroveUltrasonicRanger(5) #capteur pr freq
+ultrasonic_vol = GroveUltrasonicRanger(16) #capteur pr volume
 distance_freq = 20 # init de la distance pr 1er itération
 distance_vol = 20
 
-freq_ech = 44100
-WAVEFORM_PATH = Path(__file__).with_name("sine.wav")
-stopped_last_time = True
+freq_ech = 44100 #on définis la freq d'échantillonage au standard 44100 hz
+WAVEFORM_PATH = Path(__file__).with_name("sine.wav") #on utilise sine.wav ici, à terme menu déroulant avec plusieurs choix
 
-with wave.open(str(WAVEFORM_PATH), "rb") as audio_file:
-    #print(WAVEFORM_PATH.resolve(), audio_file.getcomptype(), audio_file.getcompname(), audio_file.getparams())
+
+with wave.open(str(WAVEFORM_PATH), "rb") as audio_file: #on ouvre le fichier audio et on check le format
+    # ouvre le fichier wav et le lis en binaire
     if audio_file.getcomptype().lower() != "none":
         raise ValueError("le fichier audio doit être un wav PCM non compressé")
     if audio_file.getsampwidth() != 2:
         raise ValueError("le fichier audio doit être encodé en PCM 16 bits.")
-    channels = audio_file.getnchannels()
+    
+    #on récupére le nb de canaux et les données brut
+    channels = audio_file.getnchannels() 
     raw_audio = audio_file.readframes(audio_file.getnframes())
     
     
-
+# On convertit les octet PCM 16 bit en float32
 samples = np.frombuffer(raw_audio, dtype = "<i2").astype(np.float32) / 32768
 if channels > 1:
+    # si le wav est stereo ou plus, on le met en mono
     samples = samples.reshape(-1, channels).mean(axis=1)
 
-
+# on ajoute la fin du sample au début pour que la loop soit fluide
 periodic_samples = np.append(samples, samples[0])
 current_frequency = 500
-sample_position = [0.0]
+sample_position = [0.0] #définition sous forme de liste pour changer la variable dans le while facilement
 playing = True
 volume = 1.0
 
 ### fonction
 
-def play_audio(outdata, frames, time, status):
-    if not playing:
+def play_audio(outdata, frames, time, status): # la fonction qui joue le son
+    if not playing: # Si on joue pas, on renvoit juste du silence
         outdata.fill(0)
         return
     
+    # on convertit la freq demandé en vitesse de lecture du sample
     step = current_frequency * len(samples) / freq_ech
+    #calcule les position de lecture du sample
     positions = (sample_position[0] + np.arange(frames) * step) % len(samples)
+    # lit la forme de l'onde à la position et sort le son au bon volume calculer dans la boucle while
     outdata[:, 0] = volume * np.interp(positions, np.arange(len(periodic_samples)), periodic_samples,)
+    # on stock la position pour reprendre au bon endroit plus tard
     sample_position[0]	 = (sample_position[0] + frames * step) % len(samples)
  
  
@@ -57,15 +64,16 @@ def play_audio(outdata, frames, time, status):
  
 with sd.OutputStream(samplerate=freq_ech, channels=1, device = 1, callback=play_audio,):
     while True:
+        # on gère la distance du capteur de frequence et du capteur de volume
         distance_brut_freq = ultrasonic_freq.get_distance()
         distance_freq = (0.8 * distance_freq + 0.2 * distance_brut_freq) #lissage de la distance
         
         distance_brut_vol = ultrasonic_vol.get_distance()
         distance_vol = min((0.8 * distance_vol + 0.2 * distance_brut_vol), 40)
         
-        volume = distance_vol / 40
+        volume = distance_vol / 40 #on normalise le volume en fct de la distance entre 0 et 1
         
-        ratio = (distance_freq/40)
+        ratio = (distance_freq/40) #ratio fct de la distance
         freq = ratio * 880 #la4 à 880hz au minimum
         
         if distance_freq > 40: #Arrêt de la note si dist > 40cm
@@ -76,7 +84,7 @@ with sd.OutputStream(samplerate=freq_ech, channels=1, device = 1, callback=play_
             
             playing = True
         
-        current_frequency = freq
+        current_frequency = freq #on actualise la freq qui sera lu dans play_audio
         
         time.sleep(0.03)
 
