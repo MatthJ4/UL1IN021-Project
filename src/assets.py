@@ -1,7 +1,9 @@
 import os
 import pathlib
+import pygame
 
 python_folder = pathlib.Path(__file__)
-folder = python_folder.parent.parent.resolve()
+folder = python_folder.parent.resolve()
 assets_folder = os.path.join(folder, "assets")
-red_cross = pygame.image.load("redcross")
+red_cross = pygame.image.load(os.path.join(assets_folder, "redcross.png"))
+red_cross = pygame.transform.smoothscale(red_cross, (50,50))

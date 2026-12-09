@@ -11,8 +11,10 @@ def load(file: str, default_return):
             return default_return
     
 def save(file: str, thing_to_dump):
-    """Overwrite a json file with thing_to_dump"""
-    with open(file, "w", encoding="utf-8") as f:
-        json.dump(thing_to_dump, f)
-
-"""Usefull ?"""
+    """Hyp: the file must exists
+    Overwrite a json file with thing_to_dump"""
+    try:
+        with open(file, "w", encoding="utf-8") as f:
+            json.dump(thing_to_dump, f)
+    except FileNotFoundError:
+        print("Error")
