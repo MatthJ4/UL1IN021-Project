@@ -17,9 +17,9 @@ class Instrument:
     def __init__(self):
         GPIO.setmode(GPIO.BCM)
         GPIO.setup(SPEAKER, GPIO.OUT)
-        self.ultrasonic = GroveUltrasonicRanger(5, GPIO.IN)
-        self.odown = GroveButton(24, GPIO.IN)
-        self.oup = GroveButton(26, GPIO.IN)
+        self.ultrasonic = GroveUltrasonicRanger(5)
+        self.odown = GroveButton(24)
+        self.oup = GroveButton(26)
         self.pwm = GPIO.PWM(SPEAKER, 500)
         self.pwm.start(0)
         self.distance = DIST_MAX #only for init
@@ -66,14 +66,17 @@ class Instrument:
         GPIO.cleanup()
 
     def up_octave(self):
+        global FREQ_MIN
         if FREQ_MIN != 523.25113:
             FREQ_MIN *= 2
             self.octave_change_time = time.monotonic()
 
     def down_octave(self):
+        global FREQ_MIN
         if FREQ_MIN != 16.3515978625:
             FREQ_MIN = FREQ_MIN/2
             self.octave_change_time = time.monotonic()
+            
 
 
 
