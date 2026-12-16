@@ -20,11 +20,12 @@ class Csk:
         self.draw_window = ((settings.s_width // 2 - 200*settings.scalex, self.buttons[0].y - 50*settings.scaley), (500, self.buttons[-1].y + 100*settings.scaley - self.buttons[0].y))
         self.buttons.append(Button(self.draw_window[0][0] + self.draw_window[1][0] - 50*settings.scalex, self.draw_window[0][1], lambda: self.leave(), image=red_cross))
         self.create_button = Button(self.draw_window[0][0] + self.draw_window[1][0] - 50*settings.scalex, self.draw_window[0][1] + self.draw_window[1][1], lambda: self.create_table(), text="Create sound table")
-        self.namearea = tkinter.Text(tkinter.Tk(), bg = "gray", height = 50, width = 100, font = "Arial")
+        self.namearea = tkinter.Entry(tkinter.Tk(), bg = "gray", width = 50, font = ("Arial", 14))
 
     def draw(self, events):
         """Draw sound bank creation popup"""   
-        pygame.draw.rect(settings.screen, settings.dark_grey, self.draw_window)   
+        pygame.draw.rect(settings.screen, settings.dark_grey, self.draw_window) 
+        self.namearea.pack()
         for btn in self.buttons:
             btn.update(events)
         if not None in self.file_dic.values() and self.namearea:
