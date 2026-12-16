@@ -19,7 +19,6 @@ class SceneManager:
             scene = self.scenes[self.current_scene]
             scene.run()
             if self.current_scene == "quit":
-                #Instrument.close()
                 pygame.quit()
                 break
 
