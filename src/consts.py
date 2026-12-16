@@ -1,4 +1,5 @@
-import pygame
+import pygame, pathlib, os
+
 pygame.init()
 
 
@@ -17,5 +18,14 @@ UI_SCALE_Y = S_HEIGHT / 1080
 SCREEN = pygame.display.set_mode((S_WIDTH, S_HEIGHT))
 
 # Volume settings
-
 SPEAKER = 12
+
+# Images
+PYTHON_FOLDER = pathlib.Path(__file__)
+FOLDER = python_folder.parent.resolve()
+ASSETS_FOLDER = os.path.join(folder, "assets") # All this just to load the assets folder...
+# Load images
+RED_CROSS = pygame.image.load(os.path.join(ASSETS_FOLDER, "redcross.png"))
+# Clean/scale images
+RED_CROSS = pygame.transform.scale(RED_CROSS, (50,50)).convert_alpha()
+#TODO : try to clean this up
