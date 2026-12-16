@@ -20,7 +20,7 @@ class Csk:
         self.draw_window = ((settings.s_width // 2 - 200*settings.scalex, self.buttons[0].y - 50*settings.scaley), (500, self.buttons[-1].y + 100*settings.scaley - self.buttons[0].y))
         self.buttons.append(Button(self.draw_window[0][0] + self.draw_window[1][0] - 50*settings.scalex, self.draw_window[0][1], lambda: self.leave(), image=red_cross))
         self.create_button = Button(self.draw_window[0][0] + self.draw_window[1][0] - 50*settings.scalex, self.draw_window[0][1] + self.draw_window[1][1], lambda: self.create_table(), text="Create sound table")
-        self.namearea = tkinter.Text(tkinter.Tk(), bg = settings.grey, height = 50, width = 100, font = "Arial")
+        self.namearea = tkinter.Text(tkinter.Tk(), "gray", height = 50, width = 100, font = "Arial")
 
     def draw(self, events):
         """Draw sound bank creation popup"""   
