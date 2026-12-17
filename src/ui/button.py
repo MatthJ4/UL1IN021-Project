@@ -1,5 +1,5 @@
 import pygame
-from src import settings
+from src import constants
 
 class Button:
     def __init__(self, x, y, action, image=None, text=None):
