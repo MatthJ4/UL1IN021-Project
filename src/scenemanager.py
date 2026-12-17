@@ -1,5 +1,5 @@
 import pygame
-from src import settings
+from src import constants
 from src.scenes.app import App
 from src.system.capteur import Instrument
                 
