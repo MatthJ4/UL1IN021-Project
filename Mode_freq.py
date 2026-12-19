@@ -6,6 +6,8 @@ import RPi.GPIO as GPIO
 import time
 import pygame
 import wave
+from grove.adc import ADC
+from src.system.effets import Reverb, Chorus, TAILLE_BLOC
 
 
 
@@ -67,26 +69,37 @@ sample_position = [0.0] #définition sous forme de liste pour changer la variabl
 playing = True
 volume = 1.0
 
+# effets : potentiometre reverb sur A4, potentiometre chorus sur A6
+adc = ADC()
+pot_reverb = 0.0 # entre 0 et 1
+pot_chorus = 0.0
+reverb = Reverb()
+chorus = Chorus()
+
 ### fonction
 
 def play_audio(outdata, frames, time, status): # la fonction qui joue le son
-    if not playing: # Si on joue pas, on renvoit juste du silence
-        outdata.fill(0)
-        return
-    
-    # on convertit la freq demandé en vitesse de lecture du sample
-    step = current_frequency * len(samples) / freq_ech
-    #calcule les position de lecture du sample
-    positions = (sample_position[0] + np.arange(frames) * step) % len(samples)
-    # lit la forme de l'onde à la position et sort le son au bon volume calculer dans la boucle while
-    outdata[:, 0] = volume * np.interp(positions, np.arange(len(periodic_samples)), periodic_samples,)
-    # on stock la position pour reprendre au bon endroit plus tard
-    sample_position[0]	 = (sample_position[0] + frames * step) % len(samples)
+    if not playing: # Si on joue pas, on envoie du silence dans les effets (pour garder la fin de la reverb)
+        son = np.zeros(frames, dtype=np.float32)
+    else:
+        # on convertit la freq demandé en vitesse de lecture du sample
+        step = current_frequency * len(samples) / freq_ech
+        #calcule les position de lecture du sample
+        positions = (sample_position[0] + np.arange(frames) * step) % len(samples)
+        # lit la forme de l'onde à la position et met le son au bon volume calculer dans la boucle while
+        son = volume * np.interp(positions, np.arange(len(periodic_samples)), periodic_samples,)
+        # on stock la position pour reprendre au bon endroit plus tard
+        sample_position[0]	 = (sample_position[0] + frames * step) % len(samples)
+
+    # on ajoute les effets avant de sortir le son
+    son = chorus.process(son, pot_chorus)
+    son = reverb.process(son, pot_reverb)
+    outdata[:, 0] = np.clip(son, -1, 1) # on evite que ca sature
  
  
 ### Main program
  
-with sd.OutputStream(samplerate=freq_ech, channels=1, device = 1, callback=play_audio,):
+with sd.OutputStream(samplerate=freq_ech, channels=1, device = 1, blocksize=TAILLE_BLOC, callback=play_audio,):
     while True:
         #On gère les états des boutons
         etat_actuel_1 = GPIO.input(bouton_1)
@@ -132,6 +145,10 @@ with sd.OutputStream(samplerate=freq_ech, channels=1, device = 1, callback=play_
             playing = True
         
         current_frequency = freq #on actualise la freq qui sera lu dans play_audio
+
+        # lecture des potentiometres (adc.read donne une valeur entre 0 et 1000)
+        pot_reverb = adc.read(4) / 1000
+        pot_chorus = adc.read(6) / 1000
         
         time.sleep(0.03)
 
