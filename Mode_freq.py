@@ -12,6 +12,20 @@ from src.system.effets import Reverb, Chorus, TAILLE_BLOC
 
 
 
+def trouver_adc():
+    """Cherche l'ADC du Grove Base Hat (adresse 0x04 ou 0x08 selon la version du hat).
+    Renvoie None si on le trouve pas : dans ce cas on joue sans effets au lieu de planter."""
+    for adresse in [0x04, 0x08]:
+        adc = ADC(adresse)
+        try:
+            adc.read(0)
+            print("ADC trouve a l'adresse", hex(adresse))
+            return adc
+        except SystemExit: # grove fait sys.exit(2) quand le hat repond pas en I2C
+            pass
+    print("ADC pas trouve -> potentiometres ignores, pas d'effets (verifier que l'I2C est active)")
+    return None
+
 ### Constante/définition de variable
 GPIO.setmode(GPIO.BCM)
 
@@ -70,7 +84,7 @@ playing = True
 volume = 1.0
 
 # effets : potentiometre reverb sur A4, potentiometre chorus sur A6
-adc = ADC()
+adc = trouver_adc()
 pot_reverb = 0.0 # entre 0 et 1
 pot_chorus = 0.0
 reverb = Reverb()
@@ -147,8 +161,9 @@ with sd.OutputStream(samplerate=freq_ech, channels=1, device = 1, blocksize=TAIL
         current_frequency = freq #on actualise la freq qui sera lu dans play_audio
 
         # lecture des potentiometres (adc.read donne une valeur entre 0 et 1000)
-        pot_reverb = adc.read(4) / 1000
-        pot_chorus = adc.read(6) / 1000
+        if adc is not None:
+            pot_reverb = adc.read(4) / 1000
+            pot_chorus = adc.read(6) / 1000
         
         time.sleep(0.03)
 
