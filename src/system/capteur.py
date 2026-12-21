@@ -18,6 +18,20 @@ VOLUME = 0.5
 POT_REVERB = 4 #port A4
 POT_CHORUS = 6 #port A6
 
+def trouver_adc():
+    """Cherche l'ADC du Grove Base Hat (adresse 0x04 ou 0x08 selon la version du hat).
+    Renvoie None si on le trouve pas : dans ce cas on joue sans effets au lieu de planter."""
+    for adresse in [0x04, 0x08]:
+        adc = ADC(adresse)
+        try:
+            adc.read(0)
+            print("ADC trouve a l'adresse", hex(adresse))
+            return adc
+        except SystemExit: # grove fait sys.exit(2) quand le hat repond pas en I2C
+            pass
+    print("ADC pas trouve -> potentiometres ignores, pas d'effets (verifier que l'I2C est active)")
+    return None
+
 class Instrument:
     """Capteur de distance + haut parleurs"""
 
@@ -37,7 +51,7 @@ class Instrument:
         self.freq = FREQ_MIN
         self.playing = False
         self.phase = 0.0
-        self.adc = ADC()
+        self.adc = trouver_adc()
         self.pot_reverb = 0.0
         self.pot_chorus = 0.0
         self.reverb = Reverb()
@@ -60,8 +74,9 @@ class Instrument:
     def update(self):
         """Update for the instrument"""
         # lecture des potentiometres (adc.read donne une valeur entre 0 et 1000)
-        self.pot_reverb = self.adc.read(POT_REVERB) / 1000
-        self.pot_chorus = self.adc.read(POT_CHORUS) / 1000
+        if self.adc is not None:
+            self.pot_reverb = self.adc.read(POT_REVERB) / 1000
+            self.pot_chorus = self.adc.read(POT_CHORUS) / 1000
 
         dist_brut = self.ultrasonic.get_distance()
         self.distance = 0.8 * self.distance + 0.2 * dist_brut #lissage
