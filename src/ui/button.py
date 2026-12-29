@@ -26,5 +26,6 @@ class Button:
             collision_rect = self.image.get_rect(topleft=(self.x, self.y))
             settings.screen.blit(self.image, (self.x, self.y))
         for event in events:
-            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and collision_rect.collidepoint(mouse):
+            # event.pos = l'endroit exact du clic (la souris a pu bouger depuis)
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and collision_rect.collidepoint(event.pos):
                 self.action()
