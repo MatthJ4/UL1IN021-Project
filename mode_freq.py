@@ -7,12 +7,36 @@ import time
 import pygame
 import wave
 
+
+
+
 ### Constante/définition de variable
 GPIO.setmode(GPIO.BCM)
+
+# PORT 24 button octave down PORT 26 button octave up
+bouton_1 = 24
+bouton_2 = 26
+
+# Configuration des bouttons
+GPIO.setup(bouton_1, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+GPIO.setup(bouton_2, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+
+etat_precedent_1 = GPIO.HIGH
+etat_precedent_2 = GPIO.HIGH
+
 ultrasonic_freq = GroveUltrasonicRanger(5) #capteur pr freq
 ultrasonic_vol = GroveUltrasonicRanger(16) #capteur pr volume
 distance_freq = 20 # init de la distance pr 1er itération
 distance_vol = 20
+octave = 0
+dic_octave = {
+    -2: 1/4,
+    -1: 1/2,
+     0: 1,
+     1: 2,
+     2: 4
+}
+
 
 freq_ech = 44100 #on définis la freq d'échantillonage au standard 44100 hz
 WAVEFORM_PATH = Path(__file__).with_name("sine.wav") #on utilise sine.wav ici, à terme menu déroulant avec plusieurs choix
@@ -64,6 +88,28 @@ def play_audio(outdata, frames, time, status): # la fonction qui joue le son
  
 with sd.OutputStream(samplerate=freq_ech, channels=1, device = 1, callback=play_audio,):
     while True:
+        #On gère les états des boutons
+        etat_actuel_1 = GPIO.input(bouton_1)
+        etat_actuel_2 = GPIO.input(bouton_2)
+
+        # Détection des boutons
+        if etat_precedent_1 == GPIO.HIGH and etat_actuel_1 == GPIO.LOW:
+            if octave > -2:
+                octave -= 1
+            
+
+        if etat_precedent_2 == GPIO.HIGH and etat_actuel_2 == GPIO.LOW:
+            if octave < 2:
+                octave += 1
+
+        # Mémorisation des états
+        etat_precedent_1 = etat_actuel_1
+        etat_precedent_2 = etat_actuel_2
+
+
+
+
+
         # on gère la distance du capteur de frequence et du capteur de volume
         distance_brut_freq = ultrasonic_freq.get_distance()
         distance_freq = (0.8 * distance_freq + 0.2 * distance_brut_freq) #lissage de la distance
@@ -74,7 +120,8 @@ with sd.OutputStream(samplerate=freq_ech, channels=1, device = 1, callback=play_
         volume = distance_vol / 40 #on normalise le volume en fct de la distance entre 0 et 1
         
         ratio = (distance_freq/40) #ratio fct de la distance
-        freq = ratio * 880 #la4 à 880hz au minimum
+        freq = (ratio * 880) * dic_octave[octave]
+         #la4 à 880hz au minimum. On multiplie par la valeur renvoyé par le dictionnaire pour modifié l'octave.
         
         if distance_freq > 40: #Arrêt de la note si dist > 40cm
             
@@ -90,10 +137,6 @@ with sd.OutputStream(samplerate=freq_ech, channels=1, device = 1, callback=play_
 
 
 GPIO.cleanup()
-
-
-
-
 
 
 

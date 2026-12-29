@@ -5,8 +5,9 @@ from src.system.capteur import Instrument
                 
 class SceneManager:
     """Scene manager, help change the scene to another scene"""
-    pygame.init()
-    pygame.mixer.init()
+    # On init pas pygame ici pour pb avec sounddevice
+    #pygame.init()
+    #pygame.mixer.init()
     def __init__(self):
         pygame.display.set_caption("Gestophone.exe")
         self.current_scene = "main"

@@ -1,5 +1,7 @@
 import pygame
-pygame.init()
+#On init que les diplay/font de pygame pour pas avoi de doublon avec sounddevice
+pygame.display.init()
+pygame.font.init()
 screen_info = pygame.display.Info()
 s_width = screen_info.current_w
 s_height = screen_info.current_h

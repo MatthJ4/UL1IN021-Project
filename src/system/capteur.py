@@ -4,16 +4,31 @@ from grove.grove_button import GroveButton
 import numpy as np
 import sounddevice as sd
 import time
+import wave
+from pathlib import Path
 from src.system.effets import Reverb, Chorus, TAILLE_BLOC, FREQ_ECH
 
+
+#constante/def capteur.py
 FREQ_MIN = 261.625565 #Hz (C4 in universal writing)
 DIST_MAX = 48 #cm
 LARG_NOTE = 2
 DELAY = 0.01 #seconds
 NB_NOTES = 24
-B_DELAY = 2 #seconds
+B_DELAY = 0.3 #seconds
 AUDIO_DEVICE = 1 #meme sortie son que dans mode_freq.py
-VOLUME = 0.5
+WAVEFORM_PATH = Path(__file__).with_name("sine.wav")
+VOLUME = 0.5 #1 max
+DIST_FREQ = 40 #cm
+DIST_VOL = 40 #cm
+FREQ_HAUTE = 880 #hz, octave de depart
+DIC_OCTAVE = {
+    -2: 1/4,
+    -1: 1/2,
+     0: 1,
+     1: 2,
+     2: 4
+}
 
 class Instrument:
     """Capteur de distance + haut parleurs"""
@@ -21,19 +36,35 @@ class Instrument:
     def __init__(self):
         GPIO.setmode(GPIO.BCM)
         self.ultrasonic = GroveUltrasonicRanger(5)
-        self.odown = GroveButton(24)
-        self.oup = GroveButton(26)
+        self.ultrasonic_vol = GroveUltrasonicRanger(16)
+        self.o_down = GroveButton(24)
+        self.o_up = GroveButton(26)
+        #Altenative bouton octave :
+        self.octave = 0
+        self.octave_change_time = 0.0
+        self.o_up.on_press = lambda *args: self.up_octave()
+        self.o_down.on_press = lambda*args: self.down_octave()
+        #
         self.distance = DIST_MAX #only for init
+        self.dist_vol = DIST_VOL
+        self.volume = VOLUME
+        
         self.note_pot = None
         self.note = None
         self.depuis = 0.0
         self.mode = False
         self.octave_change_time = 0.0
+        
 
         # son : on fabrique un sinus avec numpy au lieu du PWM, pour pouvoir ajouter des effets
         self.freq = FREQ_MIN
         self.playing = False
         self.phase = 0.0
+        
+        #Pour le sample du mode freq :
+        self.position = 0.0
+        self.charger_son(WAVEFORM_PATH)
+        
         # niveau des effets entre 0 et 1, regle par les curseurs de l'interface (app.py)
         self.niveau_reverb = 0.0
         self.niveau_chorus = 0.0
@@ -41,13 +72,26 @@ class Instrument:
         self.chorus = Chorus()
         self.stream = sd.OutputStream(samplerate=FREQ_ECH, channels=1, device=AUDIO_DEVICE, blocksize=TAILLE_BLOC, callback=self.play_audio)
         self.stream.start()
-
+    
+    def charger_son(self, chemin):
+        with wave.open(str(chemin), "rb") as f:
+            canaux = f.getnchannels()
+            brut = f.readframes(f.getnframes())
+        s = np.frombuffer(brut, dtype="<i2").astype(np.float32) / 32768
+        
+        if canaux > 1: # On met en mono si le son est stereo
+            s = s.reshape(-1, canaux).mean(axis=1)
+        self.samples = np.append(s, s[0])
+    
     def play_audio(self, outdata, frames, time_info, status):
         """Fonction appelee par sounddevice a chaque fois qu'il faut un nouveau bloc de son"""
         if self.playing:
-            t = self.phase + 2 * np.pi * self.freq * np.arange(frames) / FREQ_ECH
-            son = VOLUME * np.sin(t)
-            self.phase = (self.phase + 2 * np.pi * self.freq * frames / FREQ_ECH) % (2 * np.pi)
+            s = self.samples
+            n = len(s) - 1
+            pas = self.freq * DIC_OCTAVE[self.octave] * n / FREQ_ECH
+            positions = (self.position + np.arange(frames) * pas) % n
+            son = self.volume * np.interp(positions, np.arange(len(s)), s)
+            self.position = (self.position + frames * pas) % n
         else:
             son = np.zeros(frames, dtype=np.float32) # silence, mais la reverb continue de sonner
         son = self.chorus.process(son, self.niveau_chorus)
@@ -57,16 +101,23 @@ class Instrument:
     def update(self):
         """Update for the instrument"""
         dist_brut = self.ultrasonic.get_distance()
-        self.distance = 0.8 * self.distance + 0.2 * dist_brut #lissage
+        brut_vol = self.ultrasonic_vol.get_distance()
+        #Lissage data capteur
+        self.distance = 0.8 * self.distance + 0.2 * dist_brut 
+        self.dist_vol = min(0.8* self.dist_vol + 0.2 * brut_vol, DIST_VOL)
+        self.volume = VOLUME * self.dist_vol / DIST_VOL
+        # commentaire car appelle la fct tt les 2s sans attendre appuie bouton
+        """ 
         if time.monotonic() - self.octave_change_time >= B_DELAY:
-            self.oup.on_press = self.up_octave()
-            self.odown.on_press = self.down_octave()
+            self.o_up.on_press = self.up_octave()
+            self.o_down.on_press = self.down_octave()
+        """
         if self.distance > DIST_MAX:
                 self.note_pot = None
                 self.playing = False
                 self.note = None
                 return
-        if self.mode:
+        if self.mode: #mode pallier
             temps = time.monotonic()
 
             note = min(int(self.distance // LARG_NOTE), NB_NOTES - 1)
@@ -81,24 +132,29 @@ class Instrument:
                 self.note_pot = None
                 self.note = note
                 self.freq = FREQ_MIN * 2 ** (note / 12)
-        else:
-            ratio = DIST_MAX / self.distance
-            self.playing = True
-            self.freq = FREQ_MIN * ratio
+        else:     	#mode frequence	
+            self.note = None #pour repartir propre sur le mode pallier
+            if self.distance > DIST_FREQ:
+                self.playing = False
+            elif self.distance <= DIST_FREQ - 1:
+                self.playing = True
+            self.freq = FREQ_HAUTE * (self.distance / DIST_FREQ)
 
     def close(self):
         self.stream.stop()
         self.stream.close()
         GPIO.cleanup()
 
-    def up_octave(self):
-        global FREQ_MIN
-        if FREQ_MIN != 523.25113:
-            FREQ_MIN *= 2
-            self.octave_change_time = time.monotonic()
+    def up_octave(self): #monte d'un octave
+        self.changer_octave(1)
 
-    def down_octave(self):
-        global FREQ_MIN
-        if FREQ_MIN != 16.3515978625:
-            FREQ_MIN = FREQ_MIN/2
-            self.octave_change_time = time.monotonic()
+    def down_octave(self): #descend d'un octave
+        self.changer_octave(-1)
+        
+    def changer_octave(self, sens):
+        nv = self.octave + sens
+        mtn = time.monotonic()
+        if nv in DIC_OCTAVE and mtn - self.octave_change_time >= B_DELAY:
+            self.octave = nv
+            self.octave_change_time = mtn
+        print("bouton", sens, "octave", self.octave)

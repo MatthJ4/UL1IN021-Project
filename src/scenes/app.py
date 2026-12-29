@@ -33,7 +33,7 @@ class App:
                     self.instrument.close()
                     
             if self.scm.current_scene != "main":
-                return self.app.current_scene
+                return self.scm.current_scene
             
             settings.screen.fill(settings.grey)
             if not self.ispopupcsk:
