@@ -1,10 +1,10 @@
 """Create Sound Bank menu"""
+import os
 import pygame
 from src.ui.button import Button
+from src.ui.fichier import choisir_wav
 from src import settings
 from src.assets import red_cross
-import tkinter
-from tkinter import filedialog
 import sqlite3
 
 class Csk:
@@ -13,64 +13,79 @@ class Csk:
     def __init__(self, scm, app):
         self.scm = scm
         self.app = app
-        self.font =  pygame.font.SysFont("Times New Roman", 14)
+        sx = settings.scalex
+        sy = settings.scaley
+        self.font = pygame.font.SysFont("arial", int(36 * sy))
         self.note_list = ["C","D","E","F","G","A","B"]
         self.file_dic = {"C": None, "D": None, "E": None, "F": None, "G": None, "A": None, "B": None}
-        self.buttons = [Button(settings.s_width // 2, (200 + n*100) *settings.scaley, lambda: self.select_file(self.note_list[n]), text=f"Select file for note {self.note_list[n]}" if self.file_dic[self.note_list[n]] is None else f"File : {self.files_dic[self.note_list[n]]}") for n in range(len(self.note_list))]
-        self.draw_window = ((settings.s_width // 2 - 200*settings.scalex, self.buttons[0].y - 50*settings.scaley), (500, self.buttons[-1].y + 100*settings.scaley - self.buttons[0].y))
-        self.buttons.append(Button(self.draw_window[0][0] + self.draw_window[1][0] - 50*settings.scalex, self.draw_window[0][1], lambda: self.leave(), image=red_cross))
-        self.create_button = Button(self.draw_window[0][0] + self.draw_window[1][0] - 50*settings.scalex, self.draw_window[0][1] + self.draw_window[1][1], lambda: self.create_table(), text="Create sound table")
-        self.namearea = tkinter.Entry(tkinter.Tk(), bg = "gray", width = 50, font = ("Arial", 14))
+        self.nom = "" # nom de la banque, ecrit au clavier
+
+        # la fenetre du popup, au centre de l'ecran
+        self.draw_window = pygame.Rect(0, 0, 900*sx, 980*sy)
+        self.draw_window.center = (settings.s_width // 2, settings.s_height // 2)
+        x = self.draw_window.centerx
+        y = self.draw_window.y
+        # note=note : sinon tous les boutons utilisent la derniere note (B)
+        self.note_buttons = {}
+        for n in range(len(self.note_list)):
+            note = self.note_list[n]
+            self.note_buttons[note] = Button(x, y + (120 + n*90)*sy, lambda note=note: self.select_file(note), text=f"Select file for note {note}")
+        self.cross = Button(self.draw_window.right - red_cross.get_width() - 10, y + 10, lambda: self.leave(), image=red_cross)
+        self.name_rect = pygame.Rect(0, 0, 600*sx, 60*sy)
+        self.name_rect.center = (x, y + 800*sy)
+        self.create_button = Button(x, y + 910*sy, lambda: self.create_table(self.nom), text="Create sound table")
 
     def draw(self, events):
         """Draw sound bank creation popup"""   
         pygame.draw.rect(settings.screen, settings.dark_grey, self.draw_window) 
-        self.namearea.pack()
-        for btn in self.buttons:
+        for btn in self.note_buttons.values():
             btn.update(events)
-        if not None in self.file_dic.values() and self.namearea:
+        self.draw_name(events)
+        if None not in self.file_dic.values() and self.nom != "":
             self.create_button.update(events)
+        self.cross.update(events)
+
+    def draw_name(self, events):
+        """Case pour ecrire le nom de la banque (avant c'etait une fenetre tkinter a part)"""
+        for event in events:
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_BACKSPACE:
+                    self.nom = self.nom[:-1]
+                elif event.unicode.isprintable() and len(self.nom) < 20:
+                    self.nom += event.unicode
+        pygame.draw.rect(settings.screen, "white", self.name_rect)
+        texte = self.font.render("Nom : " + self.nom, True, "black")
+        settings.screen.blit(texte, texte.get_rect(midleft=(self.name_rect.x + 10, self.name_rect.centery)))
 
     def leave(self):
         """Popup remover button action"""
         self.app.ispopupcsk = False
-        self.app.hasbeencreated = False
-        print("works")
 
     def select_file(self, note):
         """If a file is selected adds it to the notes_dic"""
-        root = tkinter.Tk()
-        filename = filedialog.askopenfilename(title=f'Select a file for {note}', filetypes=[("Audio file", "*.wav")])
-        root.destroy()
+        self.app.couper_son()
+        filename = choisir_wav(f"Select a file for {note}")
         if filename:
             self.file_dic[note] = filename
+            self.note_buttons[note].text = f"{note} : {os.path.basename(filename)}"
 
     def create_table(self, name):
+        os.makedirs("database", exist_ok=True)
         conn = sqlite3.connect("database/sb.db")
         cursor = conn.cursor()
+        cursor.execute("""CREATE TABLE IF NOT EXISTS soundbank(
+        idbank INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL)""")
         cursor.execute("""CREATE TABLE IF NOT EXISTS sounds(
         idsound INTEGER PRIMARY KEY AUTOINCREMENT,
         idbank INTEGER,
         soundaccess TEXT,
-        FOREIGN KEY (idbank) REFERENCES soundbank(id))""")
-        cursor.execute("""CREATE TABLE IF NOT EXISTS soundbank(
-        idbank INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL""")
-        self.add_bank(name)
+        FOREIGN KEY (idbank) REFERENCES soundbank(idbank))""")
+        cursor.execute("INSERT INTO soundbank (name) VALUES (?)", (name,))
+        idbank = cursor.lastrowid # id de la banque qu'on vient d'ajouter
         for file in self.file_dic.values():
-            self.add_sound(file)
-
-    def add_sound(self, soundaccess):
-        conn = sqlite3.connect("database/sb.db")
-        cursor = conn.cursor()
-        idbank = cursor.execute("SELECT MAX(id) FROM soundbank")
-        cursor.execute("INSERT OR REPLACE INTO sounds (idbank, soundaccess) VALUES (?, ?)", (idbank, soundaccess))
+            cursor.execute("INSERT INTO sounds (idbank, soundaccess) VALUES (?, ?)", (idbank, file))
         conn.commit()
         conn.close()
-
-    def add_bank(self, name):
-        conn = sqlite3.connect("database/sb.db")
-        cursor = conn.cursor()
-        cursor.execute("INSERT OR REPLACE INTO soundbank name VALUES (?)", name)
-        conn.commit()
-        conn.close()
+        self.app.info_palier = "Banque : " + name
+        self.leave()

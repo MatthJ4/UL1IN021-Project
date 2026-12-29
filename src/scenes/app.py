@@ -1,8 +1,11 @@
+import os
+import wave
 import pygame
 from src.ui.button import Button
 from src.ui.slider import Slider
+from src.ui.fichier import choisir_wav
 from src import settings
-from src.system.capteur import Instrument
+from src.system.capteur import Instrument, WAVEFORM_PATH
 from src.scenes.csk import Csk
 
 
@@ -14,14 +17,29 @@ class App:
         self.instrument = Instrument()
         self.clock = pygame.time.Clock()
         self.events = pygame.event.get()
-        self.font =  pygame.font.SysFont("Times New Roman", 14)
-        self.buttons = [Button(200*settings.scalex, 100*settings.scaley, lambda: self.change_mode(), text="Change Gestophone mode"), 
-        Button(500*settings.scalex, 100*settings.scaley, lambda: self.open_csk(), text="Sound bank selection")]
-        # curseurs pour regler les effets (remplacent les potentiometres)
-        self.slider_reverb = Slider(100*settings.scalex, 300*settings.scaley, 500*settings.scalex, "Reverb")
-        self.slider_chorus = Slider(100*settings.scalex, 430*settings.scaley, 500*settings.scalex, "Chorus")
+        sx = settings.scalex
+        sy = settings.scaley
+        self.font = pygame.font.SysFont("arial", int(50 * sy))
+        self.petite_font = pygame.font.SysFont("arial", int(32 * sy))
+
+        # 2 parties : mode frequence a gauche, mode palier a droite
+        self.partie_freq = pygame.Rect(180*sx, 80*sy, 750*sx, 560*sy)
+        self.partie_palier = pygame.Rect(990*sx, 80*sy, 750*sx, 560*sy)
+        x_freq = self.partie_freq.centerx
+        x_palier = self.partie_palier.centerx
+        self.buttons = [Button(x_freq, 280*sy, lambda: self.change_mode(False), text="Activer ce mode"),
+        Button(x_freq, 420*sy, lambda: self.choisir_son_freq(), text="Choisir le son"),
+        Button(x_palier, 280*sy, lambda: self.change_mode(True), text="Activer ce mode"),
+        Button(x_palier, 420*sy, lambda: self.open_csk(), text="Banque de sons")]
+        self.son_freq = WAVEFORM_PATH # son du mode frequence
+        self.info_freq = "Son : sine.wav"
+        self.info_palier = "Banque : aucune"
+
+        # curseurs pour regler les effets (remplacent les potentiometres), au milieu en bas
+        self.slider_reverb = Slider(710*sx, 780*sy, 500*sx, "Reverb")
+        self.slider_chorus = Slider(710*sx, 910*sy, 500*sx, "Chorus")
         self.ispopupcsk = False
-        self.hasnotbeencreated = True
+        self.csk = None
 
     def run(self):
         """ Main Menu run loop"""
@@ -37,16 +55,14 @@ class App:
             
             settings.screen.fill(settings.grey)
             if not self.ispopupcsk:
-                self.hasnotbeencreated = True
+                self.dessiner_partie(self.partie_freq, "Mode frequence", not self.instrument.mode, self.info_freq)
+                self.dessiner_partie(self.partie_palier, "Mode palier", self.instrument.mode, self.info_palier)
                 for btn in self.buttons:
                     btn.update(self.events)
                 self.slider_reverb.update(self.events)
                 self.slider_chorus.update(self.events)
             else:
-                if self.hasnotbeencreated:
-                    csk = Csk(self.scm, self)
-                    self.hasnotbeencreated = False
-                csk.draw(self.events)
+                self.csk.draw(self.events)
             # on donne la valeur des curseurs a l'instrument
             self.instrument.niveau_reverb = self.slider_reverb.valeur
             self.instrument.niveau_chorus = self.slider_chorus.valeur
@@ -55,10 +71,52 @@ class App:
             pygame.display.flip()
             self.clock.tick(240)
 
-    def open_csk(self):
-        print("fct open_csk called")
-        self.ispopupcsk = True
-        
+    def dessiner_partie(self, rect, titre, actif, info):
+        """Dessine le cadre d'un mode, en vert si c'est le mode actif"""
+        if actif:
+            couleur = (0, 140, 0)
+            titre = titre + " (actif)"
+        else:
+            couleur = settings.dark_grey
+        pygame.draw.rect(settings.screen, couleur, rect, 5)
+        texte = self.font.render(titre, True, "black")
+        settings.screen.blit(texte, texte.get_rect(center=(rect.centerx, rect.y + 80*settings.scaley)))
+        texte = self.petite_font.render(info, True, "black")
+        settings.screen.blit(texte, texte.get_rect(center=(rect.centerx, rect.y + 430*settings.scaley)))
 
-    def change_mode(self):
-        self.instrument.mode = not(self.instrument.mode)
+    def open_csk(self):
+        self.csk = Csk(self.scm, self)
+        self.ispopupcsk = True
+
+    def change_mode(self, palier):
+        """palier: True = mode palier, False = mode frequence"""
+        self.instrument.mode = palier
+        # le son choisi est seulement pour le mode frequence, le mode palier garde sine.wav
+        if palier:
+            self.instrument.charger_son(WAVEFORM_PATH)
+        else:
+            self.instrument.charger_son(self.son_freq)
+
+    def couper_son(self):
+        """Coupe la note, sinon elle reste bloquee pendant qu'on choisit un fichier"""
+        self.instrument.playing = False
+        self.instrument.note = None
+
+    def choisir_son_freq(self):
+        """Choisir le son du mode frequence (une seule periode de l'onde, comme sine.wav)"""
+        self.couper_son()
+        chemin = choisir_wav("Choisir le son du mode frequence")
+        if not chemin:
+            return
+        try:
+            with wave.open(chemin, "rb") as f:
+                valide = f.getsampwidth() == 2 and f.getnframes() > 0
+        except (wave.Error, EOFError):
+            valide = False
+        if not valide:
+            self.info_freq = "Il faut un wav 16 bits"
+            return
+        self.son_freq = chemin
+        self.info_freq = "Son : " + os.path.basename(chemin)
+        if not self.instrument.mode:
+            self.instrument.charger_son(chemin)
