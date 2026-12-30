@@ -29,3 +29,4 @@ class Button:
             # event.pos = l'endroit exact du clic (la souris a pu bouger depuis)
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and collision_rect.collidepoint(event.pos):
                 self.action()
+                break # un double clic ne doit pas lancer l'action 2 fois
