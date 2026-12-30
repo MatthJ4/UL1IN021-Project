@@ -22,6 +22,8 @@ VOLUME = 0.5 #1 max
 DIST_FREQ = 40 #cm
 DIST_VOL = 40 #cm
 FREQ_HAUTE = 880 #hz, octave de depart
+FREQ_NORMALE = 440 #hz, un enregistrement est joue a sa vitesse normale a cette frequence (main a 20 cm)
+TAILLE_ONDE = 5000 #samples, un fichier plus long est un enregistrement et pas une onde comme sine.wav
 DIC_OCTAVE = {
     -2: 1/4,
     -1: 1/2,
@@ -76,11 +78,18 @@ class Instrument:
     def charger_son(self, chemin):
         with wave.open(str(chemin), "rb") as f:
             canaux = f.getnchannels()
+            freq_fichier = f.getframerate()
             brut = f.readframes(f.getnframes())
         s = np.frombuffer(brut, dtype="<i2").astype(np.float32) / 32768
         
         if canaux > 1: # On met en mono si le son est stereo
             s = s.reshape(-1, canaux).mean(axis=1)
+        
+        # vitesse = de combien on avance dans le son a chaque sample, pour 1 Hz
+        if len(s) > TAILLE_ONDE: # enregistrement : la main change la vitesse de lecture
+            self.vitesse = freq_fichier / FREQ_ECH / FREQ_NORMALE
+        else: # une seule periode (comme sine.wav) : on la repete freq fois par seconde
+            self.vitesse = len(s) / FREQ_ECH
         self.samples = np.append(s, s[0])
     
     def play_audio(self, outdata, frames, time_info, status):
@@ -88,9 +97,12 @@ class Instrument:
         if self.playing:
             s = self.samples
             n = len(s) - 1
-            pas = self.freq * DIC_OCTAVE[self.octave] * n / FREQ_ECH
+            pas = self.freq * DIC_OCTAVE[self.octave] * self.vitesse
             positions = (self.position + np.arange(frames) * pas) % n
-            son = self.volume * np.interp(positions, np.arange(len(s)), s)
+            # entre 2 samples on fait la moyenne (plus rapide que np.interp quand le son est long)
+            i = positions.astype(int)
+            reste = positions - i
+            son = self.volume * ((1 - reste) * s[i] + reste * s[i + 1])
             self.position = (self.position + frames * pas) % n
         else:
             son = np.zeros(frames, dtype=np.float32) # silence, mais la reverb continue de sonner
