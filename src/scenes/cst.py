@@ -80,11 +80,11 @@ class Cst:
         idsound INTEGER PRIMARY KEY AUTOINCREMENT,
         idtable INTEGER,
         soundaccess TEXT,
-        FOREIGN KEY (idtable) REFERENCES soundbank(idtable))""")
-        cursor.execute("INSERT INTO soundbank (name) VALUES (?)", (name,))
+        FOREIGN KEY (idtable) REFERENCES soundtable(idtable))""")
+        cursor.execute("INSERT INTO soundtable (name) VALUES (?)", (name,))
         idtable = cursor.lastrowid # id de la banque qu'on vient d'ajouter
         for file in self.file_dic.values():
-            cursor.execute("INSERT INTO sounds (idbank, soundaccess) VALUES (?, ?)", (idtable, file))
+            cursor.execute("INSERT INTO sounds (idtable, soundaccess) VALUES (?, ?)", (idtable, file))
         conn.commit()
         conn.close()
         self.app.info_palier = "Banque : " + name
