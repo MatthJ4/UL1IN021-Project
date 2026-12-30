@@ -6,7 +6,8 @@ from src.ui.slider import Slider
 from src.ui.fichier import choisir_wav
 from src import settings
 from src.system.capteur import Instrument, WAVEFORM_PATH
-from src.scenes.csk import Csk
+from src.scenes.cst import Cst
+from src.scenes.csb import Csb
 
 
 class App:
@@ -30,7 +31,8 @@ class App:
         self.buttons = [Button(x_freq, 280*sy, lambda: self.change_mode(False), text="Activer ce mode"),
         Button(x_freq, 420*sy, lambda: self.choisir_son_freq(), text="Choisir le son"),
         Button(x_palier, 280*sy, lambda: self.change_mode(True), text="Activer ce mode"),
-        Button(x_palier, 420*sy, lambda: self.open_csk(), text="Banque de sons")]
+        Button(x_palier, 420*sy, lambda: self.open_cst(), text="Table de sons"),
+        Button(x_palier, 580*sy, lambda: self.open_csb(), text="Banque de sons")]
         self.son_freq = WAVEFORM_PATH # son du mode frequence
         self.info_freq = "Son : sine.wav"
         self.info_palier = "Banque : aucune"
@@ -38,8 +40,10 @@ class App:
         # curseurs pour regler les effets (remplacent les potentiometres), au milieu en bas
         self.slider_reverb = Slider(710*sx, 780*sy, 500*sx, "Reverb")
         self.slider_chorus = Slider(710*sx, 910*sy, 500*sx, "Chorus")
-        self.ispopupcsk = False
-        self.csk = None
+        self.ispopupcst = False
+        self.cst = None
+        self.ispopupcsb = False
+        self.csb = None
 
     def run(self):
         """ Main Menu run loop"""
@@ -54,15 +58,17 @@ class App:
                 return self.scm.current_scene
             
             settings.screen.fill(settings.grey)
-            if not self.ispopupcsk:
+            if self.ispopupcst:
+                self.cst.draw(self.events)
+            elif self.ispopupcsb:
+                self.csb.draw(self.events)
+            else:
                 self.dessiner_partie(self.partie_freq, "Mode frequence", not self.instrument.mode, self.info_freq)
                 self.dessiner_partie(self.partie_palier, "Mode palier", self.instrument.mode, self.info_palier)
                 for btn in self.buttons:
                     btn.update(self.events)
                 self.slider_reverb.update(self.events)
                 self.slider_chorus.update(self.events)
-            else:
-                self.csk.draw(self.events)
             # on donne la valeur des curseurs a l'instrument
             self.instrument.niveau_reverb = self.slider_reverb.valeur
             self.instrument.niveau_chorus = self.slider_chorus.valeur
@@ -84,9 +90,13 @@ class App:
         texte = self.petite_font.render(info, True, "black")
         settings.screen.blit(texte, texte.get_rect(center=(rect.centerx, rect.y + 430*settings.scaley)))
 
-    def open_csk(self):
-        self.csk = Csk(self.scm, self)
-        self.ispopupcsk = True
+    def open_cst(self):
+        self.cst = Cst(self.scm, self)
+        self.ispopupcst = True
+
+    def open_csb(self):
+        self.csb = Csb(self.scm, self)
+        self.ispopupcsb = True
 
     def change_mode(self, palier):
         """palier: True = mode palier, False = mode frequence"""

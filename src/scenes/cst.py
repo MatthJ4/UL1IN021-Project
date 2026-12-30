@@ -1,4 +1,4 @@
-"""Create Sound Bank menu"""
+"""Create Sound Table menu"""
 import os
 import pygame
 from src.ui.button import Button
@@ -7,8 +7,8 @@ from src import settings
 from src.assets import red_cross
 import sqlite3
 
-class Csk:
-    """The main app
+class Cst:
+    """Create Sound Table Popup
     Arg: scm: current scene manager"""
     def __init__(self, scm, app):
         self.scm = scm
@@ -18,7 +18,7 @@ class Csk:
         self.font = pygame.font.SysFont("arial", int(36 * sy))
         self.note_list = ["C","D","E","F","G","A","B"]
         self.file_dic = {"C": None, "D": None, "E": None, "F": None, "G": None, "A": None, "B": None}
-        self.nom = "" # nom de la banque, ecrit au clavier
+        self.nom = "" # nom de la table, ecrit au clavier
 
         # la fenetre du popup, au centre de l'ecran
         self.draw_window = pygame.Rect(0, 0, 900*sx, 980*sy)
@@ -30,7 +30,7 @@ class Csk:
         for n in range(len(self.note_list)):
             note = self.note_list[n]
             self.note_buttons[note] = Button(x, y + (120 + n*90)*sy, lambda note=note: self.select_file(note), text=f"Select file for note {note}")
-        self.cross = Button(self.draw_window.right - red_cross.get_width() - 10, y + 10, lambda: self.leave(), image=red_cross)
+        self.cross = Button(self.draw_window.right - red_cross.get_width(), y, lambda: self.leave(), image=red_cross)
         self.name_rect = pygame.Rect(0, 0, 600*sx, 60*sy)
         self.name_rect.center = (x, y + 800*sy)
         self.create_button = Button(x, y + 910*sy, lambda: self.create_table(self.nom), text="Create sound table")
@@ -46,7 +46,7 @@ class Csk:
         self.cross.update(events)
 
     def draw_name(self, events):
-        """Case pour ecrire le nom de la banque (avant c'etait une fenetre tkinter a part)"""
+        """Case pour ecrire le nom de la table"""
         for event in events:
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_BACKSPACE:
@@ -59,7 +59,7 @@ class Csk:
 
     def leave(self):
         """Popup remover button action"""
-        self.app.ispopupcsk = False
+        self.app.ispopupcst = False
 
     def select_file(self, note):
         """If a file is selected adds it to the notes_dic"""
@@ -73,18 +73,18 @@ class Csk:
         os.makedirs("database", exist_ok=True)
         conn = sqlite3.connect("database/sb.db")
         cursor = conn.cursor()
-        cursor.execute("""CREATE TABLE IF NOT EXISTS soundbank(
-        idbank INTEGER PRIMARY KEY AUTOINCREMENT,
+        cursor.execute("""CREATE TABLE IF NOT EXISTS soundtable(
+        idtable INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL)""")
         cursor.execute("""CREATE TABLE IF NOT EXISTS sounds(
         idsound INTEGER PRIMARY KEY AUTOINCREMENT,
-        idbank INTEGER,
+        idtable INTEGER,
         soundaccess TEXT,
-        FOREIGN KEY (idbank) REFERENCES soundbank(idbank))""")
+        FOREIGN KEY (idtable) REFERENCES soundbank(idtable))""")
         cursor.execute("INSERT INTO soundbank (name) VALUES (?)", (name,))
-        idbank = cursor.lastrowid # id de la banque qu'on vient d'ajouter
+        idtable = cursor.lastrowid # id de la banque qu'on vient d'ajouter
         for file in self.file_dic.values():
-            cursor.execute("INSERT INTO sounds (idbank, soundaccess) VALUES (?, ?)", (idbank, file))
+            cursor.execute("INSERT INTO sounds (idbank, soundaccess) VALUES (?, ?)", (idtable, file))
         conn.commit()
         conn.close()
         self.app.info_palier = "Banque : " + name

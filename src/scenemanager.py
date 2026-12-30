@@ -1,7 +1,6 @@
 import pygame
 from src import settings
 from src.scenes.app import App
-from src.system.capteur import Instrument
                 
 class SceneManager:
     """Scene manager, help change the scene to another scene"""
