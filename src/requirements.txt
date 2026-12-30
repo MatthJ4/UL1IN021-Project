@@ -1,2 +1,5 @@
-pathlib
+# Bibliotheques Python du projet, a installer avec : pip install -r src/requirements.txt
 pygame
+numpy
+sounddevice
+# Sur le Raspberry Pi il faut aussi : pip install RPi.GPIO grove.py
