@@ -87,5 +87,5 @@ class Cst:
             cursor.execute("INSERT INTO sounds (idtable, soundaccess) VALUES (?, ?)", (idtable, file))
         conn.commit()
         conn.close()
-        self.app.info_palier = "Banque : " + name
+        self.app.info_palier = "Table creee : " + name
         self.leave()

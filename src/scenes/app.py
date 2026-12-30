@@ -124,6 +124,9 @@ class App:
         if palier:
             self.instrument.charger_son(WAVEFORM_PATH)
         else:
+            if not os.path.exists(self.son_freq): # fichier supprime ou cle USB retiree
+                self.son_freq = WAVEFORM_PATH
+                self.info_freq = "Son : sine.wav"
             self.instrument.charger_son(self.son_freq)
 
     def couper_son(self):
@@ -140,7 +143,7 @@ class App:
         try:
             with wave.open(chemin, "rb") as f:
                 valide = f.getsampwidth() == 2 and f.getnframes() > 0
-        except (wave.Error, EOFError):
+        except (wave.Error, EOFError, OSError):
             valide = False
         if not valide:
             self.info_freq = "Il faut un wav 16 bits"
