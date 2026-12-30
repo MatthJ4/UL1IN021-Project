@@ -1,10 +1,13 @@
 import os
+import time
 import wave
 import pygame
+import sounddevice as sd
 from src.ui.button import Button
 from src.ui.slider import Slider
 from src.ui.fichier import choisir_wav
 from src import settings
+from src.system import micro
 from src.system.capteur import Instrument, WAVEFORM_PATH, DIC_OCTAVE
 from src.scenes.cst import Cst
 from src.scenes.csb import Csb
@@ -32,6 +35,7 @@ class App:
         x_palier = self.partie_palier.centerx
         self.buttons = [Button(x_freq, 280*sy, lambda: self.change_mode(False), text="Activer ce mode"),
         Button(x_freq, 420*sy, lambda: self.choisir_son_freq(), text="Choisir le son"),
+        Button(x_freq, 580*sy, lambda: self.enregistrer_son(), text="Enregistrer un son"),
         Button(x_palier, 280*sy, lambda: self.change_mode(True), text="Activer ce mode"),
         Button(x_palier, 420*sy, lambda: self.open_cst(), text="Table de sons"),
         Button(x_palier, 580*sy, lambda: self.open_csb(), text="Banque de sons")]
@@ -135,7 +139,7 @@ class App:
         self.instrument.note = None
 
     def choisir_son_freq(self):
-        """Choisir le son du mode frequence (une seule periode de l'onde, comme sine.wav)"""
+        """Choisir le son du mode frequence (une onde comme sine.wav, ou un enregistrement)"""
         self.couper_son()
         chemin = choisir_wav("Choisir le son du mode frequence")
         if not chemin:
@@ -152,3 +156,38 @@ class App:
         self.info_freq = "Son : " + os.path.basename(chemin)
         if not self.instrument.mode:
             self.instrument.charger_son(chemin)
+
+    def enregistrer_son(self):
+        """F7 : decompte avec des bips, puis le micro enregistre un son pour le mode frequence"""
+        if micro.trouver_micro() is None:
+            self.info_freq = "Aucun micro branche"
+            return
+        self.couper_son()
+        # pas d'effets et sine.wav pendant les bips
+        self.instrument.niveau_reverb = 0
+        self.instrument.niveau_chorus = 0
+        self.instrument.charger_son(WAVEFORM_PATH)
+        for n in [3, 2, 1]:
+            self.afficher_message(str(n))
+            micro.bip(self.instrument)
+            time.sleep(0.8)
+        self.afficher_message("Enregistrement... fais un son !")
+        try:
+            chemin = micro.enregistrer()
+            if chemin is None:
+                self.info_freq = "Rien entendu ou son trop court"
+            else:
+                self.son_freq = chemin
+                self.info_freq = "Son : " + os.path.basename(chemin)
+        except sd.PortAudioError:
+            self.info_freq = "Erreur avec le micro"
+        pygame.event.clear(pygame.MOUSEBUTTONDOWN) # on oublie les clics faits pendant l'enregistrement
+        self.change_mode(self.instrument.mode) # recharge le bon son
+
+    def afficher_message(self, message):
+        """Affiche un message seul au milieu de l'ecran"""
+        settings.screen.fill(settings.grey)
+        texte = self.font.render(message, True, "black")
+        settings.screen.blit(texte, texte.get_rect(center=(settings.s_width // 2, settings.s_height // 2)))
+        pygame.display.flip()
+        pygame.event.pump() # pour que la fenetre ne se bloque pas
