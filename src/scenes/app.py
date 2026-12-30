@@ -5,9 +5,11 @@ from src.ui.button import Button
 from src.ui.slider import Slider
 from src.ui.fichier import choisir_wav
 from src import settings
-from src.system.capteur import Instrument, WAVEFORM_PATH
+from src.system.capteur import Instrument, WAVEFORM_PATH, DIC_OCTAVE
 from src.scenes.cst import Cst
 from src.scenes.csb import Csb
+
+NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
 
 class App:
@@ -65,6 +67,7 @@ class App:
             else:
                 self.dessiner_partie(self.partie_freq, "Mode frequence", not self.instrument.mode, self.info_freq)
                 self.dessiner_partie(self.partie_palier, "Mode palier", self.instrument.mode, self.info_palier)
+                self.dessiner_note()
                 for btn in self.buttons:
                     btn.update(self.events)
                 self.slider_reverb.update(self.events)
@@ -89,6 +92,22 @@ class App:
         settings.screen.blit(texte, texte.get_rect(center=(rect.centerx, rect.y + 80*settings.scaley)))
         texte = self.petite_font.render(info, True, "black")
         settings.screen.blit(texte, texte.get_rect(center=(rect.centerx, rect.y + 430*settings.scaley)))
+
+    def dessiner_note(self):
+        """Affiche ce qui est joue : le nom de la note (mode palier) ou la frequence (mode frequence)"""
+        if not self.instrument.playing:
+            info = "silence"
+        elif self.instrument.mode:
+            if self.instrument.note is None: # la note n'est pas encore choisie
+                info = "..."
+            else:
+                note = self.instrument.note # 0 = C4, 1 = C#4, ... et 12 = C5
+                octave = 4 + note // 12 + self.instrument.octave
+                info = NOTES[note % 12] + str(octave)
+        else:
+            info = str(int(self.instrument.freq * DIC_OCTAVE[self.instrument.octave])) + " Hz"
+        texte = self.petite_font.render("Note : " + info, True, "black")
+        settings.screen.blit(texte, texte.get_rect(center=(settings.s_width // 2, 685*settings.scaley)))
 
     def open_cst(self):
         self.cst = Cst(self.scm, self)
